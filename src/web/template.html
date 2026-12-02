@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gemelo virtual PGM60</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnico y preciso, como el software de la propia célula.
+   IDEA: la FlexPendant junto a la célula real: escena 3D + puntero de programa.
+   PICTURE: la planta en 3D (robot colgado, cinta ovalada, palé, surtidor) ocupando la pantalla.
+   COLOUR and TYPE: gris de laboratorio y blanco ABB, rojo ABB para el puntero; IBM Plex Sans/Mono.
+   LAYOUT: escena a la izquierda a toda altura, panel de control/programa/E-S a la derecha; apilado en móvil. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#121518);--panel:light-dark(#ffffff,#1a1e23);--ink:light-dark(#15191d,#e7eaee);--mute:light-dark(#5d6670,#9aa4ae);--line:light-dark(#d8dde2,#2c333b);--acc:#e2001a;--acc-t:light-dark(#fde8ea,#3a1418);--on:#14a44d;--chip:light-dark(#f2f4f6,#232930)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;height:100vh}
+.view{position:relative;overflow:hidden}
+.view canvas{display:block;width:100%;height:100%}
+.top{position:absolute;left:16px;top:14px;right:16px;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;pointer-events:none;flex-wrap:wrap}
+.top>*{pointer-events:auto}
+h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:700;text-wrap:balance}
+.sub{margin:0;font-size:13px;color:var(--mute);max-width:46ch}
+.ttl{background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.cams{display:flex;gap:6px;flex-wrap:wrap}
+.status{position:absolute;left:16px;bottom:14px;display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+.pill b{font-weight:600}
+.pill.ph{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.ctl{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select{font:inherit;font-size:14px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 12px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;min-width:96px}
+.cams button{min-height:34px;font-size:13px;background:var(--panel)}
+label.tg{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute);cursor:pointer}
+.sec{padding:10px 16px 6px;font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
+.sec span{font-weight:400;color:var(--mute)}
+.code{flex:1 1 40%;overflow:auto;font:12.5px/1.55 "IBM Plex Mono",ui-monospace,monospace;border-bottom:1px solid var(--line);min-height:160px}
+.code div{white-space:pre;padding:0 12px 0 0;display:flex}
+.code i{font-style:normal;color:var(--mute);width:3.6em;text-align:right;padding-right:10px;flex:none;user-select:none}
+.code .pc{background:var(--acc-t);box-shadow:inset 3px 0 0 var(--acc)}
+.code .cm{color:var(--mute)}
+.io{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:0 16px 10px;font:12px/1.6 "IBM Plex Mono",monospace}
+.io div{display:flex;align-items:center;gap:7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.io s{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none;text-decoration:none}
+.io .on s{background:var(--on)}
+.jt{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:0 16px 10px;font:12px/1.3 "IBM Plex Mono",monospace;text-align:right}
+.jt div{background:var(--chip);border-radius:6px;padding:5px 6px}
+.jt small{display:block;color:var(--mute);text-align:left;font-family:"IBM Plex Sans"}
+.log{height:96px;overflow:auto;margin:0 16px 14px;padding:8px 10px;background:var(--chip);border-radius:8px;font:12px/1.5 "IBM Plex Mono",monospace}
+.log div.w{color:var(--acc)}
+.figb{display:flex;align-items:center;gap:8px;flex-basis:100%;justify-content:space-between;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}
+.figb span{font-size:13px;color:var(--mute)}.figb b{display:block;font-size:14px;color:var(--ink);font-weight:600}
+.ed{position:fixed;inset:0;z-index:20;display:flex;justify-content:flex-end;background:rgba(10,12,15,.28)}
+.ed[hidden]{display:none}
+.edbox{width:min(780px,100%);height:100%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-18px 0 40px rgba(0,0,0,.25)}
+.edh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+.edh h2{margin:0;font-size:20px}.edh p{margin:4px 0 0;font-size:13px;color:var(--mute);max-width:60ch}
+.edh button{min-width:40px;font-size:22px;line-height:1}
+.edg{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;padding:14px 18px}
+.edl label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.lv{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px}
+.lv button{min-height:34px;font-size:13px;padding:0 10px}
+.lv button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.lv button small{opacity:.7;margin-left:4px}
+#edsvg{width:100%;aspect-ratio:1;display:block;background:var(--chip);border-radius:12px;border:1px solid var(--line);cursor:crosshair;touch-action:manipulation}
+.pal{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:var(--mute)}
+.pal button{width:34px;min-height:34px;padding:0;border-radius:50%;border:3px solid transparent}
+.pal button.on{border-color:var(--ink)}
+.hint{font-size:12px;color:var(--mute);margin:8px 0 0;line-height:1.4}
+.sec2{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;margin:2px 0 6px;gap:8px}
+.sec2 button{min-height:32px;font-size:12.5px;padding:0 10px}
+#edlist{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:42vh;overflow:auto}
+#edlist li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+#edlist li.bad{border-color:var(--acc);background:var(--acc-t)}
+#edlist li s{width:18px;height:18px;border-radius:4px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;color:#fff;text-decoration:none}
+#edlist li em{display:block;font-style:normal;color:var(--acc);font-size:12px}
+#edlist li .bt{display:flex;gap:2px}
+#edlist li .bt button{min-height:28px;min-width:28px;padding:0;font-size:13px}
+#edmsg{font-size:13px;margin:10px 0;padding:8px 10px;border-radius:8px;background:var(--chip)}
+#edmsg.ok{background:rgba(20,164,77,.14);color:light-dark(#0c6b31,#5fd38f)}
+#edmsg.bad{background:var(--acc-t);color:var(--acc)}
+#edcode{font:12px/1.5 "IBM Plex Mono",monospace;background:var(--chip);border-radius:8px;padding:8px 10px;margin:0;overflow-x:auto;white-space:pre}
+.edf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+@media(max-width:760px){.edg{grid-template-columns:1fr}#edlist{max-height:none}}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}.view{height:62vh;min-height:380px}aside{border-left:0;border-top:1px solid var(--line)}.code{max-height:340px}h1{font-size:18px}.sub{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="view" id="view">
+    <div class="top">
+      <div class="ttl"><h1>Gemelo virtual · célula PGM60</h1><p class="sub">IRB 1100 colgado del techo ejecutando MainModule (proyecto final): monta la figura Duplo sobre el palé en pPale1 y la desmonta de vuelta al surtidor.</p></div>
+      <div class="cams" role="group" aria-label="Vistas">
+        <button data-cam="iso">Perspectiva</button><button data-cam="pale">Palé</button><button data-cam="surt">Surtidor</button><button data-cam="front">Frontal</button><button data-cam="top">Planta</button>
+      </div>
+    </div>
+    <div class="status"><div class="pill ph" id="phase">Listo</div><div class="pill">Tiempo sim. <b id="simt">0.0 s</b></div><div class="pill">Palé <b id="pst">—</b></div></div>
+  </div>
+  <aside>
+    <div class="ctl">
+      <button class="pri" id="run">Iniciar</button>
+      <button id="step" title="Ejecuta una instrucción">Paso</button>
+      <button id="reset">Reiniciar</button>
+      <select id="spd" aria-label="Velocidad"><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option><option value="8">×8</option></select>
+      <label class="tg"><input type="checkbox" id="trace" checked> Traza TCP</label>
+      <label class="tg"><input type="checkbox" id="lbl" checked> Rótulos</label>
+      <div class="figb"><div><span>Estructura a montar</span><b id="figname">—</b></div><button id="figbtn">Cambiar…</button></div>
+    </div>
+    <div class="sec">Programa <span id="pcinfo">MainModule · main</span></div>
+    <div class="code" id="code"></div>
+    <div class="sec">Entradas / salidas <span>virtuales</span></div>
+    <div class="io" id="io"></div>
+    <div class="sec">Ejes <span>grados</span></div>
+    <div class="jt" id="jt"></div>
+    <div class="sec">FlexPendant <span>TPWrite</span></div>
+    <div class="log" id="log"></div>
+  </aside>
+</div>
+<div class="ed" id="ed" hidden>
+  <div class="edbox" role="dialog" aria-modal="true" aria-labelledby="edt">
+    <div class="edh"><div><h2 id="edt">Estructura a montar</h2><p>Elige una plantilla o diseña la tuya: haz clic en la placa para poner o quitar una pieza en el nivel elegido. El orden de la lista es el orden de montaje; el desmontaje va al revés.</p></div><button id="edx" aria-label="Cerrar">×</button></div>
+    <div class="edg">
+      <div class="edl">
+        <label>Plantilla<select id="edp"></select></label>
+        <div class="lv" id="edlv" role="group" aria-label="Nivel"></div>
+        <svg id="edsvg" viewBox="-4.7 -5.7 11.4 11.4" aria-label="Placa del palé vista desde arriba"></svg>
+        <div class="pal" id="edcol">Color</div>
+        <p class="hint">Vista superior de la placa. Horizontal: <b>col</b> (eje Y de la base, 16 mm por paso). Vertical: <b>fila</b> (eje X de la base). La pieza 1 de la plantilla original está en col 0, fila 0 (= pPale1). En gris, las piezas del nivel de debajo. Los dedos de la pinza cierran a lo largo de la fila.</p>
+      </div>
+      <div class="edr">
+        <div class="sec2">Orden de montaje <span id="edn"></span><button id="edsort">Ordenar por niveles</button></div>
+        <ol id="edlist"></ol>
+        <div id="edmsg"></div>
+        <div class="sec2">FIG para el programa RAPID <button id="edcopy">Copiar</button></div>
+        <pre id="edcode"></pre>
+      </div>
+    </div>
+    <div class="edf"><button id="edcancel">Cancelar</button><button class="pri" id="edok">Aplicar y reiniciar</button></div>
+  </div>
+</div>
+<script id="rapid" type="text/plain">%%RAPID%%</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+%%KIN%%
+</script>
+<script>
+{
+const P = %%PARAMS%%;
+const $ = id => document.getElementById(id);
+const LOGEL = $('log');
+function log(t, warn) { const d = document.createElement('div'); d.textContent = t; if (warn) d.className = 'w'; LOGEL.appendChild(d); LOGEL.scrollTop = 1e9; }
+if (typeof THREE === 'undefined') { log('No se pudo cargar three.js (se necesita conexión a internet).', true); throw new Error('three'); }
+THREE.Object3D.DefaultUp.set(0, 0, 1);
+
+// ---------------------------------------------------------------- escena
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const dark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+const setBg = () => { scene.background = new THREE.Color(dark() ? 0x1a1e23 : 0xdde2e7); };
+setBg(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setBg);
+new MutationObserver(setBg).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+const camera = new THREE.PerspectiveCamera(38, 1, 10, 30000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75);
+sun.position.set(1500, -2500, 4000); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -1600, right: 1600, top: 1600, bottom: -1600, near: 100, far: 9000 }); sun.shadow.bias = -0.0004;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-2000, 1500, 1200); scene.add(fill);
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05, ...o });
+const MAT = { alu: M(0xc9cdd2, { metalness: 0.35, roughness: 0.4 }), alu2: M(0x9ea3a9, { metalness: 0.3 }), chain: M(0xf2f2ee), dark: M(0x2a2d31), black: M(0x151617, { roughness: 0.8 }),
+  white: M(0xf3f4f5, { roughness: 0.35 }), grey: M(0x4d535a, { roughness: 0.45 }), yel: M(0xf5c400), red: M(0xd81e1e), floor: M(0xc8ccd0, { roughness: 0.9 }), steel: M(0xb5bac0, { metalness: 0.6, roughness: 0.3 }) };
+const COLORS = [0xf5c400, 0xd81e1e, 0x1f5bd6, 0x1e9b45];
+const BRICKMAT = COLORS.map(c => M(c, { roughness: 0.35 }));
+
+function box(x0, x1, y0, y1, z0, z1, mat, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)), mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+function cylZ(r, z0, z1, mat, parent, x = 0, y = 0, seg = 32) {
+  const g = new THREE.CylinderGeometry(r, r, z1 - z0, seg); g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, mat); m.position.set(x, y, (z0 + z1) / 2); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+function cylAx(ax, r, a0, a1, mat, parent, off = [0, 0, 0], seg = 32) {
+  const g = new THREE.CylinderGeometry(r, r, a1 - a0, seg);
+  if (ax === 'x') g.rotateZ(-Math.PI / 2); if (ax === 'z') g.rotateX(Math.PI / 2);
+  const m = new THREE.Mesh(g, mat); const c = (a0 + a1) / 2;
+  m.position.set(off[0] + (ax === 'x' ? c : 0), off[1] + (ax === 'y' ? c : 0), off[2] + (ax === 'z' ? c : 0));
+  m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+const setQ = (obj, q) => obj.quaternion.set(q[1], q[2], q[3], q[0]);
+
+// suelo
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), M(0xbfc4c9, { roughness: 0.95 })); floor.receiveShadow = true; floor.position.set(100, -200, 0); scene.add(floor);
+const grid = new THREE.GridHelper(6000, 30, 0x9aa1a8, 0xaab0b6); grid.rotation.x = Math.PI / 2; grid.position.set(100, -200, 0.5); scene.add(grid);
+
+// ---------------------------------------------------------------- estructura
+{
+  const S = P.PROF / 2, zt0 = P.FRTOP - P.PROF;
+  for (const x of P.FRX) for (const y of P.FRY) box(x - S, x + S, y - S, y + S, 0, P.FRTOP, MAT.alu);
+  for (const y of [...P.FRY, -110, 110]) box(P.FRX[0], P.FRX[1], y - S, y + S, zt0, P.FRTOP, MAT.alu);
+  for (const x of P.FRX) box(x - S, x + S, P.FRY[0], P.FRY[1], zt0, P.FRTOP, MAT.alu);
+  for (const y of P.FRY) box(P.FRX[0], P.FRX[1], y - S, y + S, 420, 420 + P.PROF, MAT.alu);
+  for (const x of P.FRX) box(x - S, x + S, P.FRY[0], P.FRY[1], 420, 420 + P.PROF, MAT.alu);
+  box(-130, 130, -150, 150, P.H, P.H + 15, MAT.steel);
+  const x = P.FRX[0];
+  for (const [ya, yb] of [[P.FRY[0], P.FRY[0] + 700], [P.FRY[1], P.FRY[1] - 700]]) {
+    const a = new THREE.Vector3(x, ya, 1050), b = new THREE.Vector3(x, yb, zt0), L = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(P.PROF, P.PROF, L), MAT.alu); m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.rotation.x = -Math.atan2(b.y - a.y, b.z - a.z); m.castShadow = true; scene.add(m);
+  }
+}
+// ---------------------------------------------------------------- cinta ovalada (rectas en X)
+const L1 = Math.abs(P.XE1 - P.XE2), LT = 2 * L1 + 2 * Math.PI * P.RC;
+const S_STOP = P.D * (P.XSTOP - P.XE2), S_PSTOP = P.D * (P.XPSTOP - P.XE2);
+const TH0 = Math.atan2(P.YW - P.YM, 0), OM = -P.D * Math.sign(P.YW - P.YM), H0 = P.D > 0 ? 0 : Math.PI;
+function pathAt(s) {   // recorrido: recta de trabajo -> curva de salida -> retorno -> curva de entrada
+  s = ((s % LT) + LT) % LT;
+  if (s < L1) return [P.XE2 + P.D * s, P.YW, H0];
+  s -= L1; const A = Math.PI * P.RC;
+  if (s < A) { const t = s / P.RC, th = TH0 + OM * t; return [P.XE1 + P.RC * Math.cos(th), P.YM + P.RC * Math.sin(th), H0 + OM * t]; }
+  s -= A;
+  if (s < L1) return [P.XE1 - P.D * s, P.YR, H0 + OM * Math.PI];
+  s -= L1; const t = s / P.RC, th = TH0 + OM * (Math.PI + t); return [P.XE2 + P.RC * Math.cos(th), P.YM + P.RC * Math.sin(th), H0 + OM * (Math.PI + t)];
+}
+{
+  const hw = P.TW / 2, z0 = P.ZC - P.TH;
+  for (const y of [P.YW, P.YR]) { box(P.XE2, P.XE1, y - hw, y + hw, z0, P.ZC - 6, MAT.alu2); box(P.XE2, P.XE1, y - 42, y + 42, P.ZC - 6, P.ZC, MAT.chain); }
+  for (const [xc, sg] of [[P.XE1, P.D], [P.XE2, -P.D]]) {
+    const mk = (ro, ri, za, zb, mat) => {   // media corona hacia el lado sg (+X / -X)
+      const sh = new THREE.Shape(); const N = 64;
+      for (let i = 0; i <= N; i++) { const t = -Math.PI / 2 + Math.PI * i / N; const f = i ? 'lineTo' : 'moveTo'; sh[f](sg * ro * Math.cos(t), ro * Math.sin(t)); }
+      for (let i = N; i >= 0; i--) { const t = -Math.PI / 2 + Math.PI * i / N; sh.lineTo(sg * ri * Math.cos(t), ri * Math.sin(t)); }
+      const g = new THREE.ExtrudeGeometry(sh, { depth: zb - za, bevelEnabled: false, curveSegments: 4 });
+      const m = new THREE.Mesh(g, mat); m.position.set(xc, P.YM, za); m.castShadow = m.receiveShadow = true; scene.add(m);
+    };
+    mk(P.RC + hw, P.RC - hw, z0, P.ZC - 6, MAT.alu2); mk(P.RC + 42, P.RC - 42, P.ZC - 6, P.ZC, MAT.chain);
+    for (const r of [P.RC + P.GR, P.RC - P.GR]) mk(r + 4, r - 4, P.ZC - 10, P.ZC + 22, MAT.alu);   // guías de curva
+    cylZ(P.RC - hw - 15, P.ZC - 25, P.ZC - 10, MAT.black, scene, xc, P.YM, 64);
+  }
+  for (const y of [P.YW, P.YR]) for (const s of [-1, 1]) box(P.XE2, P.XE1, y + s * P.GR - 4, y + s * P.GR + 4, P.ZC - 10, P.ZC + 22, MAT.alu);
+  for (const y of [P.YW, P.YR]) for (const x of [P.XE1, (P.XE1 + P.XE2) / 2, P.XE2]) { box(x - 30, x + 30, y - 30, y + 30, 0, z0, MAT.alu2); box(x - 50, x + 50, y - 50, y + 50, 0, 8, MAT.grey); }
+  for (const xx of [P.XSTOP + P.D * (P.PALE_W / 2 + 15), P.XPSTOP + P.D * (P.PALE_W / 2 + 15)]) box(xx - 25, xx + 25, P.YW + P.SOUT * hw, P.YW + P.SOUT * (hw + 40), z0 - 40, P.ZC - 5, MAT.dark);
+  box(P.XSTOP - 60, P.XSTOP + 60, P.YW - 60, P.YW + 60, z0 - 70, z0, MAT.dark);
+}
+const stops = {};
+for (const [k, x] of [['PSTOP', P.XPSTOP], ['STOP', P.XSTOP]]) {
+  const xx = x + P.D * (P.PALE_W / 2 + 12);
+  stops[k] = box(xx - 10, xx + 10, P.YW - 15, P.YW + 15, P.ZC - 40, P.ZC + 15, M(0x202326));
+  stops[k].userData.z = 0;
+}
+const locG = new THREE.Group(); scene.add(locG);
+box(P.XSTOP - 50, P.XSTOP + 50, P.YW - 50, P.YW + 50, P.ZC - P.TH + 5, P.ZC - 12, MAT.grey, locG);
+for (const [dx, dy] of [[-55, -55], [55, 55]]) cylZ(5, P.ZC - 20, P.ZC + P.LOC + 6, MAT.steel, locG, P.XSTOP + dx, P.YW + dy, 16);
+
+// ---------------------------------------------------------------- palé
+function octShape(w, c) { const h = w / 2, s = new THREE.Shape(); const pts = [[-h + c, -h], [h - c, -h], [h, -h + c], [h, h - c], [h - c, h], [-h + c, h], [-h, h - c], [-h, -h + c]]; pts.forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); return s; }
+const pallet = new THREE.Group(); scene.add(pallet);
+{
+  const g1 = new THREE.ExtrudeGeometry(octShape(P.PALE_W, 22), { depth: P.PALE_HB, bevelEnabled: false });
+  const m1 = new THREE.Mesh(g1, M(0x8f9297, { metalness: 0.4, roughness: 0.35 })); m1.castShadow = m1.receiveShadow = true; pallet.add(m1);
+  const g2 = new THREE.ExtrudeGeometry(octShape(P.PALE_W, 30), { depth: P.PALE_HT, bevelEnabled: false });
+  const m2 = new THREE.Mesh(g2, MAT.yel); m2.position.z = P.PALE_HB; m2.castShadow = m2.receiveShadow = true; pallet.add(m2);
+  const sg = new THREE.CylinderGeometry(4.7, 4.7, 4.5, 16); sg.rotateX(Math.PI / 2);
+  const pos = []; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { const x = -72 + 16 * i, y = -72 + 16 * j; if (Math.abs(x) + Math.abs(y) < 120) pos.push([x, y]); }
+  const inst = new THREE.InstancedMesh(sg, MAT.yel, pos.length); const mt = new THREE.Matrix4();
+  pos.forEach((p, i) => { mt.makeTranslation(p[0], p[1], P.PALE_HB + P.PALE_HT + 2.25); inst.setMatrixAt(i, mt); }); inst.castShadow = true; pallet.add(inst);
+}
+// ---------------------------------------------------------------- piezas Duplo
+const brickBody = new THREE.BoxGeometry(P.LADO, P.LADO, P.HP); brickBody.translate(0, 0, P.HP / 2);
+const studG = new THREE.CylinderGeometry(4.7, 4.7, 4.6, 16); studG.rotateX(Math.PI / 2);
+function brick(ci) {
+  const g = new THREE.Group(); const mat = BRICKMAT[ci % 4];
+  const b = new THREE.Mesh(brickBody, mat); b.castShadow = b.receiveShadow = true; g.add(b);
+  for (const x of [-8, 8]) for (const y of [-8, 8]) { const s = new THREE.Mesh(studG, mat); s.position.set(x, y, P.HP + 2.3); s.castShadow = true; g.add(s); }
+  g.userData.ci = ci; return g;
+}
+
+// ---------------------------------------------------------------- base del robot (wobj0) y surtidor
+const baseF = new THREE.Group(); baseF.position.set(0, 0, P.H); baseF.rotation.x = Math.PI; scene.add(baseF);
+const psurtidor = RT([435.90, -246.48, 597.71], [0.883548, 0.000950068, 0.468339, -0.000503999], [-1, -1, -1, 1]);
+const chute = new THREE.Group(); chute.position.set(...psurtidor.p); setQ(chute, psurtidor.q); baseF.add(chute);
+{
+  const L = P.LP, mt = M(0xd7dbe2, { roughness: 0.3 }), acr = M(0xbfd3e6, { transparent: true, opacity: 0.35, roughness: 0.1 });
+  box(-28, 240, -30, 30, L, L + 10, mt, chute);
+  for (const s of [-1, 1]) box(-28, 240, s * (P.LADO / 2 + 1), s * (P.LADO / 2 + 7), L - 7, L, mt, chute);
+  box(-28, -18.5, -15, 15, L - 12, L, M(0x2a2d31), chute);
+  box(232, 240, -30, 30, L - 40, L, mt, chute);
+  for (const s of [-1, 1]) box(40, 240, s * 30 - 2, s * 30 + 2, L - 45, L, acr, chute);
+  const u = P.SURT_UNDER;
+  box(u[0] - 20, u[0] + 20, u[1] - 20, u[1] + 20, 0, u[2] + 5, MAT.alu);
+  box(u[0] - 120, u[0] + 120, u[1] - 120, u[1] + 120, 0, 10, MAT.grey);
+}
+// ---------------------------------------------------------------- robot CRB/IRB 1100-4/0.58
+const J = [];
+{
+  const W = MAT.white, G = MAT.grey;
+  cylZ(78, 0, 110, W, baseF, 0, 0, 40); cylZ(84, 0, 14, G, baseF, 0, 0, 40);
+  const l1 = new THREE.Group(); baseF.add(l1); J.push(l1);
+  cylZ(70, 110, 300, W, l1, 0, 0, 40); cylAx('y', 74, -60, 85, W, l1, [0, 0, 327]); cylAx('y', 52, 85, 92, G, l1, [0, 0, 327]);
+  const l2 = new THREE.Group(); l2.position.set(0, 0, 327); l1.add(l2); J.push(l2);
+  { const c = new THREE.Mesh(new THREE.CapsuleGeometry(44, 280, 8, 24), W); c.rotation.x = Math.PI / 2; c.position.set(0, 98, 140); c.castShadow = true; l2.add(c);
+    cylAx('y', 46, 98 - 46, 98 + 48, G, l2, [0, 0, 0]); }
+  const l3 = new THREE.Group(); l3.position.set(0, 0, 280); l2.add(l3); J.push(l3);
+  cylAx('y', 60, -55, 120, W, l3, [0, 0, 0]); cylAx('y', 44, 120, 126, G, l3, [0, 0, 0]);
+  box(-30, 90, -50, 50, -40, 60, W, l3);
+  const l4 = new THREE.Group(); l4.position.set(0, 0, 10); l3.add(l4); J.push(l4);
+  cylAx('x', 46, 60, 230, W, l4); cylAx('x', 40, 230, 262, W, l4);
+  const l5 = new THREE.Group(); l5.position.set(300, 0, 0); l4.add(l5); J.push(l5);
+  box(-40, 25, -32, 32, -30, 30, W, l5); cylAx('y', 36, -42, 42, W, l5); cylAx('y', 26, 42, 46, G, l5);
+  const l6 = new THREE.Group(); l5.add(l6); J.push(l6);
+  cylAx('x', 31, 28, 64, MAT.steel, l6);
+}
+const tool0 = new THREE.Group(); tool0.position.set(64, 0, 0); setQ(tool0, qaxis([0, 1, 0], Math.PI / 2)); J[5].add(tool0);
+const tcp = new THREE.Group(); setQ(tcp, [0.866025, 0, 0, 0.5]); tool0.add(tcp);
+const fingers = [], FT = 7, STROKE = 8;   // grosor de mordaza y carrera por dedo (mm)
+{
+  cylZ(38, 0, 12, MAT.steel, tool0, 0, 0, 32);
+  // pinza paralela tipo PGM 60: los dedos cierran a lo largo del eje Y de tPinza60
+  box(-24, 24, -32, 32, 12, 44, M(0xb8bdc3, { metalness: 0.5, roughness: 0.3 }), tcp);   // cuerpo
+  box(-12, 12, -30, 30, 44, 48, MAT.dark, tcp);                                            // guía de mordazas
+  for (const s of [-1, 1]) {
+    const f = new THREE.Group(); tcp.add(f);
+    box(-10, 10, 0, s * FT, 46, 66, MAT.dark, f);            // mordaza
+    box(-10, 10, 0, s * FT, 66, 79, M(0x3b4148), f);           // punta de agarre (12 mm sobre el cuerpo de la pieza)
+    f.userData.s = s; fingers.push(f);
+  }
+  const hose = M(0xc8202a, { roughness: 0.5 });
+  const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-30, 20, 30), new THREE.Vector3(-90, 40, -10), new THREE.Vector3(-120, 30, -90), new THREE.Vector3(-60, 10, -160)]);
+  const hm = new THREE.Mesh(new THREE.TubeGeometry(curve, 30, 4, 8), hose); tool0.add(hm);
+}
+// ---------------------------------------------------------------- rótulos
+const labels = [];
+function label(txt, pos) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(21,25,29,.86)'; g.beginPath(); g.roundRect(4, 8, 504, 80, 18); g.fill();
+  g.fillStyle = '#fff'; g.font = '600 42px "IBM Plex Sans",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 256, 50);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false })); s.scale.set(0.15, 0.028, 1); s.position.set(...pos); s.renderOrder = 9; scene.add(s); labels.push(s);
+}
+label('Surtidor', [P.SURT_UNDER[0] + 60, P.SURT_UNDER[1] + 60, P.SURT_UNDER[2] + 260]);
+label('STOP · LOC', [P.XSTOP, P.YW + P.SOUT * 170, P.ZC - 140]);
+label('PSTOP', [P.XPSTOP, P.YW + P.SOUT * 170, P.ZC - 140]);
+label('Cinta ovalada', [P.XE1 + P.D * 320, P.YM, P.ZC + 60]);
+label('IRB 1100 colgado', [-330, 300, P.H - 120]);
+
+// ---------------------------------------------------------------- traza TCP
+const TRN = 6000, trBuf = new Float32Array(TRN * 3); let trN = 0;
+const trG = new THREE.BufferGeometry(); trG.setAttribute('position', new THREE.BufferAttribute(trBuf, 3)); trG.setDrawRange(0, 0);
+const trace = new THREE.Line(trG, new THREE.LineBasicMaterial({ color: 0xe2001a })); trace.frustumCulled = false; scene.add(trace);
+
+// ---------------------------------------------------------------- estado de la planta
+const SIGS = ['O_ROBOT2_P1', 'O_ROBOT2_P2', 'O_S2_PSTOP_ON', 'O_S2_PSTOP_OFF', 'O_S2_STOP_ON', 'O_S2_STOP_OFF', 'O_S2_LOC_UP', 'O_S2_LOC_DOWN', 'I_S2_PSTOP', 'I_S2_STOP'];
+let magBase = 0, sig, q, simT, palS, palLift, mag, held, palBricks, fingerOpen, slotMesh, qMesh;
+const V3 = THREE.Vector3;
+function resetPlant() {
+  sig = Object.fromEntries(SIGS.map(s => [s, 0]));
+  q = [0, 20 * DEG, 10 * DEG, 0, -60 * DEG, 0];
+  simT = 0; magBase = 0; palS = L1 + Math.PI * P.RC + 250; palLift = 0; fingerOpen = 1;
+  mag = [...Array.from({ length: Math.max(4, 12 - figData.length) }, (_, i) => i % 4), ...figData.map(b => b.k).reverse()];
+  if (held) held.removeFromParent(); held = null;
+  (palBricks || []).forEach(b => b.removeFromParent()); palBricks = [];
+  if (!slotMesh) { slotMesh = Array.from({ length: 7 }, (_, k) => { const b = brick(0); b.rotation.x = Math.PI; b.position.set(k * (P.LADO + 0.8), 0, P.LP); chute.add(b); return b; }); }
+  trN = 0; trG.setDrawRange(0, 0);
+  LOGEL.textContent = '';
+}
+// la cola de piezas de la rampa se desliza: baja por gravedad cuando se saca la de abajo
+// y sube empujada cuando el robot devuelve una pieza por la entrada en L
+const PITCH = P.LADO + 0.8;
+function updMag(dt) {
+  let tgt = 0;
+  if (held) {
+    const h = chute.worldToLocal(held.localToWorld(new V3()));
+    if (Math.abs(h.y) < P.LADO && h.z > P.LP - 30 && h.z < P.LP + 5 && h.x > -PITCH) tgt = Math.max(0, h.x + PITCH);
+  }
+  if (tgt >= magBase) magBase = tgt; else magBase = Math.max(tgt, magBase - 160 * dt);
+  slotMesh.forEach((m, k) => {
+    const idx = mag.length - 1 - k, x = magBase + k * PITCH;
+    const show = idx >= 0 && x <= 216;
+    m.visible = show; if (show) { m.position.x = x; const ci = mag[idx]; m.children.forEach(c => c.material = BRICKMAT[ci]); }
+  });
+}
+function gripClose() {
+  if (held) return;
+  const tb = tcp.localToWorld(new V3(0, 0, P.LP)), sb = chute.localToWorld(new V3(0, 0, P.LP));
+  let best = null, bd = 12;
+  if (mag.length && magBase < 2 && tb.distanceTo(sb) < bd) { bd = tb.distanceTo(sb); best = 'slot'; }
+  for (const b of palBricks) { const d = tb.distanceTo(b.localToWorld(new V3())); if (d < bd) { bd = d; best = b; } }
+  if (!best) { log('Pinza cerrada sin pieza', true); return; }
+  if (best === 'slot') { const b = brick(mag.pop()); tcp.add(b); b.position.set(0, 0, P.LP); b.rotation.set(Math.PI, 0, 0); held = b; }
+  else { palBricks.splice(palBricks.indexOf(best), 1); tcp.attach(best); held = best; }
+}
+function gripOpen() {
+  if (!held) return;
+  const bw = held.localToWorld(new V3()), sb = chute.localToWorld(new V3(0, 0, P.LP));
+  const pc = pallet.position;
+  if (Math.hypot(bw.x - pc.x, bw.y - pc.y) < 95 && bw.z > P.PALE_TOP - 15 && bw.z < P.PALE_TOP + 200) { pallet.attach(held); palBricks.push(held); }
+  else if (bw.distanceTo(sb) < 30) { mag.push(held.userData.ci); held.removeFromParent(); magBase = Math.max(0, magBase - PITCH); }
+  else { scene.attach(held); log('Pieza soltada fuera del palé/surtidor', true); }
+  held = null;
+}
+function setSig(n, v) {
+  const was = sig[n]; sig[n] = v ? 1 : 0;
+  if (!was && v && n === 'O_ROBOT2_P2') { fingerOpen = 0; gripClose(); }
+  if (!was && v && n === 'O_ROBOT2_P1') { fingerOpen = 1; gripOpen(); }
+}
+function updPlant(dt) {
+  // topes
+  const closed = { PSTOP: sig.O_S2_PSTOP_ON && !sig.O_S2_PSTOP_OFF, STOP: sig.O_S2_STOP_ON && !sig.O_S2_STOP_OFF };
+  for (const k in stops) { const tgt = closed[k] ? 0 : -27; const s = stops[k]; s.userData.z += Math.sign(tgt - s.userData.z) * Math.min(Math.abs(tgt - s.userData.z), 200 * dt); s.position.z = P.ZC - 12.5 + s.userData.z; }
+  // centrador
+  const up = sig.O_S2_LOC_UP && !sig.O_S2_LOC_DOWN;
+  const tl = up ? P.LOC : 0; palLift += Math.sign(tl - palLift) * Math.min(Math.abs(tl - palLift), 25 * dt);
+  locG.position.z = palLift - P.LOC;
+  // palé
+  if (!up && palLift < 0.2) {
+    const loc = ((palS % LT) + LT) % LT; let ds = P.V * dt;
+    for (const g of [S_PSTOP, S_STOP]) {
+      const c = g === S_STOP ? closed.STOP : closed.PSTOP;
+      if (c && loc <= g + 0.01 && loc + ds > g) ds = Math.max(0, g - loc);
+    }
+    palS += ds;
+  }
+  const [x, y, h] = pathAt(palS); pallet.position.set(x, y, P.ZC + palLift); pallet.rotation.z = h;
+  const loc = ((palS % LT) + LT) % LT;
+  sig.I_S2_PSTOP = Math.abs(loc - S_PSTOP) < 3 ? 1 : 0; sig.I_S2_STOP = Math.abs(loc - S_STOP) < 3 ? 1 : 0;
+  $('pst').textContent = sig.I_S2_STOP ? (up ? 'en STOP, centrado' : 'en STOP') : sig.I_S2_PSTOP ? 'en PSTOP' : 'circulando';
+  // dedos de la pinza
+  for (const f of fingers) { const tgt = f.userData.s * (P.LADO / 2 + STROKE * fingerOpen); f.position.y += (tgt - f.position.y) * Math.min(1, dt * 18); }
+}
+
+// ---------------------------------------------------------------- programa RAPID (vista)
+const SRC0 = $('rapid').textContent.replace(/^\n/, '');
+let SRC = SRC0.split('\n'), blocks = {}, lnCache = {};
+function renderCode() {
+  SRC = SRC0.replace(/^    CONST num FIG\{\d+,3\} := \[[\s\S]*?\];/m, figRapid(FIG)).split('\n');
+  $('code').innerHTML = SRC.map((l, i) => { const e = l.replace(/&/g, '&amp;').replace(/</g, '&lt;'); const k = e.indexOf('!'); const html = k >= 0 && !/"[^"]*!/.test(e) ? e.slice(0, k) + '<span class="cm">' + e.slice(k) + '</span>' : e; return `<div id="L${i}"><i>${i + 1}</i>${html || ' '}</div>`; }).join('');
+  blocks = {}; lnCache = {};
+  SRC.forEach((l, i) => { const m = l.match(/^\s*(PROC|FUNC\s+\w+)\s+(\w+)\s*\(/); if (m) { let j = i; while (j < SRC.length && !/^\s*END(PROC|FUNC)/.test(SRC[j])) j++; blocks[m[2]] = [i, j]; } });
+}
+function ln(proc, snip, n = 0) {
+  const key = proc + '|' + snip + '|' + n; if (key in lnCache) return lnCache[key];
+  const [a, b] = blocks[proc] || [0, SRC.length]; let c = 0, r = a;
+  for (let i = a; i <= b; i++) if (SRC[i].includes(snip)) { if (c === n) { r = i; break; } c++; }
+  return lnCache[key] = r;
+}
+let pcEl = null, curProc = 'main';
+const PH = { Montar: 'Montaje', DejarPale: 'Montaje', CogerSurtidor: 'Montaje', Desmontar: 'Desmontaje', CogerPaleGirando: 'Desmontaje', DejarSurtidor: 'Desmontaje', EsperarPale: 'Esperando palé', LiberarPale: 'Liberando palé', Inicializar: 'Inicializando' };
+let phase = 'Listo', inDes = false;
+function setPC(proc, line) {
+  curProc = proc; if (pcEl) pcEl.classList.remove('pc'); pcEl = $('L' + line); if (pcEl) { pcEl.classList.add('pc'); const c = $('code'); const t = pcEl.offsetTop - c.offsetTop; if (t < c.scrollTop + 20 || t > c.scrollTop + c.clientHeight - 40) c.scrollTop = t - c.clientHeight / 3; }
+  $('pcinfo').textContent = 'MainModule · ' + proc + ' · línea ' + (line + 1);
+  let ph = PH[proc] || phase; if ((proc === 'CerrarPinza' || proc === 'AbrirPinza') ) ph = phase; phase = ph; $('phase').textContent = ph;
+}
+
+// ---------------------------------------------------------------- ejecutor
+let running = false, speed = 1, gen = 0, stepReq = false, stepWait = null, motion = null, waiters = [];
+class Abort extends Error {}
+const until = c => new Promise((r, j) => { const g = gen; waiters.push({ c, r, j, g }); });
+const waitT = t => { const t1 = simT + t; return until(() => simT >= t1); };
+async function X(proc, snip, fn, n = 0) {
+  const g = gen; setPC(proc, ln(proc, snip, n));
+  if (stepReq) { running = false; $('run').textContent = 'Continuar'; await new Promise(r => stepWait = r); }
+  if (g !== gen) throw new Abort();
+  const v = fn ? await fn() : undefined;
+  if (g !== gen) throw new Abort();
+  return v;
+}
+const ease = u => u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+function runMotion(dur, f) { return new Promise((r, j) => { motion = { t0: simT, dur: Math.max(dur, 0.06), f, r, j, g: gen }; }); }
+async function MoveJ(t, v, tool) {
+  const q1 = ikConf(t, tool, q); if (!q1) { log('MoveJ: posición fuera de alcance', true); return; }
+  const q0 = q.slice(); let dur = Math.max(...q1.map((a, i) => Math.abs(a - q0[i]) / VMAX[i])) * 1.35 + 0.12;
+  const d = dist(tcpPose(q0, tool).p, t.p); dur = Math.max(dur, d / Math.min(v, 2500));
+  await runMotion(dur, u => q0.map((a, i) => a + (q1[i] - a) * ease(u)));
+}
+async function MoveL(t, v, tool) {
+  const s0 = tcpPose(q, tool); const d = dist(s0.p, t.p), ang = qangle(s0.q, t.q);
+  const dur = Math.max(d / Math.min(v, 2000), ang / (500 * DEG)) + 0.08; let last = q.slice(), warned = false;
+  await runMotion(dur, u => {
+    const e = ease(u); const tp = { p: s0.p.map((a, i) => a + (t.p[i] - a) * e), q: qslerp(s0.q, t.q, e) };
+    const s = ikNear(tp, tool, last); if (!s) { if (!warned) { log('MoveL: punto fuera de alcance', true); warned = true; } return last; }
+    last = s; return s;
+  });
+}
+const CRobT = tool => { const p = tcpPose(q, tool); return { p: p.p, q: p.q, cf: [quad(q[0]), quad(q[3]), quad(q[5]), 0] }; };
+const Set = n => setSig(n, 1), Reset = n => setSig(n, 0);
+const WaitDI = (n, v) => until(() => sig[n] === v);
+
+// ---- datos del programa (copiados de proyecto final.txt) ----
+const tPinza60 = { p: [0, 0, 0], q: [0.866025, 0, 0, 0.5] };
+let tPivote = { p: [-13.7265, 7.92499, 87.2], q: [0.866025, 0, 0, 0.5] };
+const pPale1 = RT([126.83, 317.70, 698.93], [0.715896, 0.000372444, 0.000170771, 0.698207], [0, 0, -1, 1]);
+const PASO = 16, hPieza = 19.2, zArriba = 50, zOffsetCoger = 1, zApriete = 0, tPinza = 0.5, sZ = -1, sCol = 1, sFila = 1;
+const zAproxSurt = 50, zSurt = 17, xSurt = 50, ySurt = 0, rAristaY = 15.85, rAngGiro = 10, rLargoPinza = 68;
+let FIG = [];
+let clk0 = 0, clkStop = 0;
+const PosPale = i => Offs(pPale1, sFila * FIG[i][1] * PASO, sCol * FIG[i][0] * PASO, sZ * FIG[i][2] * hPieza);
+const Encima = (p, dz) => RelTool(p, 0, 0, -dz);
+
+// ---------------------------------------------------------------- estructuras (editor)
+const COLN = ['Amarillo', 'Rojo', 'Azul', 'Verde'], COLH = ['#f5c400', '#d81e1e', '#1f5bd6', '#1e9b45'];
+const PRESETS = [
+  { n: 'Muro 8 piezas (FIG original)', f: [[0, 0, 0], [2, 0, 0], [1, 0, 1], [-1, 0, 1], [3, 0, 1], [0, 0, 2], [2, 0, 2], [1, 0, 3]] },
+  { n: 'Torre de 2 (estructura1)', f: [[0, 0, 0], [0, 0, 1]] },
+  { n: 'Torre de 5', f: [[0, 0, 0], [0, 0, 1], [0, 0, 2], [0, 0, 3], [0, 0, 4]] },
+  { n: 'Pirámide 3-2-1', f: [[0, 0, 0], [2, 0, 0], [4, 0, 0], [1, 0, 1], [3, 0, 1], [2, 0, 2]] },
+  { n: 'Escalera', f: [[0, 0, 0], [2, 0, 0], [4, 0, 0], [2, 0, 1], [4, 0, 1], [4, 0, 2]] },
+  { n: 'Arco', f: [[-1, 0, 0], [3, 0, 0], [-1, 0, 1], [3, 0, 1], [0, 0, 2], [2, 0, 2], [1, 0, 3]] },
+  { n: 'Dos muros paralelos', f: [[0, -2, 0], [2, -2, 0], [0, 2, 0], [2, 2, 0], [1, -2, 1], [1, 2, 1]] },
+  { n: 'Vacía (diseñar desde cero)', f: [] },
+];
+const mkFig = f => f.map((a, i) => ({ c: a[0], f: a[1], l: a[2], k: a[3] ?? i % 4 }));
+let figName = PRESETS[0].n, figData = mkFig(PRESETS[0].f);
+try { const s = JSON.parse(localStorage.getItem('pgm60_fig') || 'null'); if (s && Array.isArray(s.d) && s.d.length) { figName = String(s.n); figData = s.d.map(b => ({ c: b.c | 0, f: b.f | 0, l: b.l | 0, k: (b.k | 0) % 4 })); } } catch (e) { }
+FIG = figData.map(b => [b.c, b.f, b.l]);
+const figRapid = F => { const h = `    CONST num FIG{${F.length},3} := [`; return h + F.map(a => `[${a.join(',')}]`).join(',\n' + ' '.repeat(h.length)) + '];'; };
+renderCode();
+const Q_PALE = ikConf(pPale1, tPinza60, [68 * DEG, 9 * DEG, -13 * DEG, 0, -86 * DEG, -40 * DEG]);
+const ovl = (a, b) => Math.abs(a.c - b.c) < 2 && Math.abs(a.f - b.f) < 2;
+function validar(d) {
+  const E = d.map(() => []), G = [];
+  if (!d.length) G.push('La estructura está vacía.');
+  if (d.length > 20) G.push('Máximo 20 piezas.');
+  d.forEach((b, i) => {
+    if (b.l < 0) E[i].push('nivel negativo');
+    if (b.l === 0 && (Math.abs(b.c - 1) > 4 || Math.abs(b.f) > 4 || Math.abs(b.c - 1) + Math.abs(b.f) > 6)) E[i].push('se sale de la placa del palé');
+    d.forEach((o, j) => { if (j < i && o.l === b.l && ovl(o, b)) E[i].push(`se solapa con la pieza ${j + 1}`); });
+    if (b.l > 0 && !d.some((o, j) => j < i && o.l === b.l - 1 && ovl(o, b))) {
+      const k = d.findIndex((o, j) => j > i && o.l === b.l - 1 && ovl(o, b));
+      E[i].push(k >= 0 ? `va antes que la pieza ${k + 1}, que la sostiene` : 'flota: no tiene ninguna pieza debajo');
+    }
+    d.forEach((o, j) => { if (j < i && o.l > b.l && ovl(o, b)) E[i].push(`la tapa la pieza ${j + 1}, que ya está encima`); });
+    d.forEach((o, j) => { if (j < i && (o.l === b.l || o.l === b.l + 1) && Math.abs(o.f - b.f) === 2 && Math.abs(o.c - b.c) <= 1) E[i].push(`los dedos de la pinza chocan con la pieza ${j + 1}`); });
+    d.forEach((o, j) => { if (j < i && (o.l === b.l + 2 || o.l === b.l + 3) && Math.abs(o.c - b.c) <= 2 && Math.abs(o.f - b.f) <= 2 && !ovl(o, b)) E[i].push(`el cuerpo de la pinza choca con la pieza ${j + 1}`); });
+    const t = Offs(pPale1, sFila * b.f * PASO, sCol * b.c * PASO, sZ * b.l * hPieza);
+    for (const pt of [t, Encima(t, zArriba)]) {
+      const s = Q_PALE && ikConf(pt, tPinza60, Q_PALE);
+      if (!s || dist(tcpPose(s, tPinza60).p, pt.p) > 0.5) { E[i].push('el robot no llega a esa posición'); break; }
+    }
+  });
+  return { E, G, ok: !G.length && E.every(e => !e.length) };
+}
+// objetivo en 3D (piezas translúcidas en la posición final)
+const ghostG = new THREE.Group(); baseF.add(ghostG);
+const GHM = COLH.map(c => new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.42, depthWrite: false }));
+function showGhost(d) {
+  while (ghostG.children.length) ghostG.remove(ghostG.children[0]);
+  for (const b of d || []) {
+    const t = Offs(pPale1, sFila * b.f * PASO, sCol * b.c * PASO, sZ * b.l * hPieza);
+    const g = brick(b.k); g.children.forEach(m => { m.material = GHM[b.k]; m.castShadow = false; });
+    g.position.set(...PoseVect(t, [0, 0, P.LP])); setQ(g, qmul(t.q, qaxis([1, 0, 0], Math.PI))); ghostG.add(g);
+  }
+}
+let draft = [], dLevel = 0, dColor = 0, dName = '', hoverPt = null, lastFocus = null;
+const SV = $('edsvg'), NS = 'http://www.w3.org/2000/svg';
+$('edp').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p.n}</option>`).join('') + '<option value="-1">Personalizada</option>';
+$('edcol').innerHTML = 'Color' + COLH.map((c, i) => `<button data-k="${i}" aria-label="${COLN[i]}" title="${COLN[i]}" style="background:${c}"></button>`).join('');
+function plateSvg() {
+  const cx = 1, h = 5, k = 1.875;
+  const pts = [[-h + k, -h], [h - k, -h], [h, -h + k], [h, h - k], [h - k, h], [-h + k, h], [-h, h - k], [-h, -h + k]].map(p => `${p[0] + cx},${p[1]}`).join(' ');
+  let s = `<polygon points="${pts}" fill="#f5c400" stroke="#c99f00" stroke-width=".06"/>`;
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { const x = -4.5 + i, y = -4.5 + j; if (Math.abs(x) + Math.abs(y) < 7.5) s += `<circle cx="${x + cx}" cy="${y}" r=".29" fill="#ffd83a" stroke="#d6ad00" stroke-width=".04"/>`; }
+  s += `<text x="1" y="-5.25" font-size=".42" text-anchor="middle" fill="currentColor" opacity=".6">col →</text><text x="-4.35" y="0" font-size=".42" fill="currentColor" opacity=".6" transform="rotate(-90 -4.35 0)" text-anchor="middle">fila →</text>`;
+  for (let c = -3; c <= 5; c++) s += `<text x="${c}" y="5.55" font-size=".32" text-anchor="middle" fill="currentColor" opacity=".55">${c}</text>`;
+  for (let f = -4; f <= 4; f++) s += `<text x="-4.05" y="${f + 0.11}" font-size=".32" text-anchor="middle" fill="currentColor" opacity=".55">${f}</text>`;
+  return s;
+}
+const PLATE = plateSvg();
+const brickSvg = (b, n, cls) => `<g class="${cls}"><rect x="${b.c - 0.98}" y="${b.f - 0.98}" width="1.96" height="1.96" rx=".14" fill="${COLH[b.k]}" stroke="rgba(0,0,0,.35)" stroke-width=".05"/>` +
+  [[-.5, -.5], [.5, -.5], [-.5, .5], [.5, .5]].map(o => `<circle cx="${b.c + o[0]}" cy="${b.f + o[1]}" r=".3" fill="${COLH[b.k]}" stroke="rgba(255,255,255,.45)" stroke-width=".05"/>`).join('') +
+  (n ? `<text x="${b.c}" y="${b.f + 0.17}" font-size=".5" font-weight="700" text-anchor="middle" fill="#fff" stroke="rgba(0,0,0,.55)" stroke-width=".08" paint-order="stroke">${n}</text>` : '') + '</g>';
+function drawEd() {
+  const V = validar(draft);
+  let s = PLATE;
+  draft.forEach(b => { if (b.l === dLevel - 1) s += `<g opacity=".38">${brickSvg({ ...b, k: b.k }, '', '')}</g><rect x="${b.c - 0.98}" y="${b.f - 0.98}" width="1.96" height="1.96" rx=".14" fill="none" stroke="#111" stroke-dasharray=".15 .12" stroke-width=".05"/>`; });
+  draft.forEach((b, i) => { if (b.l === dLevel) s += brickSvg(b, i + 1, ''); if (b.l === dLevel && V.E[i].length) s += `<rect x="${b.c - 1.02}" y="${b.f - 1.02}" width="2.04" height="2.04" rx=".16" fill="none" stroke="#e2001a" stroke-width=".12"/>`; });
+  if (hoverPt && !draft.some(b => b.l === dLevel && Math.abs(hoverPt.x - b.c) < 1 && Math.abs(hoverPt.y - b.f) < 1)) {
+    const c = Math.round(hoverPt.x), f = Math.round(hoverPt.y);
+    s += `<rect x="${c - 0.98}" y="${f - 0.98}" width="1.96" height="1.96" rx=".14" fill="${COLH[dColor]}" opacity=".45" stroke="#111" stroke-width=".04"/>`;
+  }
+  SV.innerHTML = s;
+  const maxL = Math.max(3, ...draft.map(b => b.l + 1));
+  $('edlv').innerHTML = Array.from({ length: Math.min(maxL + 1, 10) }, (_, l) => { const n = draft.filter(b => b.l === l).length; return `<button data-l="${l}" class="${l === dLevel ? 'on' : ''}">Nivel ${l}<small>${n || ''}</small></button>`; }).join('');
+  document.querySelectorAll('#edcol button').forEach(b => b.classList.toggle('on', +b.dataset.k === dColor));
+  $('edn').textContent = draft.length ? `${draft.length} piezas` : '';
+  $('edlist').innerHTML = draft.map((b, i) => `<li class="${V.E[i].length ? 'bad' : ''}"><s style="background:${COLH[b.k]}">${i + 1}</s><div>col ${b.c}, fila ${b.f}, nivel ${b.l}${V.E[i].map(e => `<em>${e}</em>`).join('')}</div><div class="bt"><button data-a="up" data-i="${i}" aria-label="Subir en el orden" ${i ? '' : 'disabled'}>↑</button><button data-a="dn" data-i="${i}" aria-label="Bajar en el orden" ${i < draft.length - 1 ? '' : 'disabled'}>↓</button><button data-a="rm" data-i="${i}" aria-label="Quitar pieza">×</button></div></li>`).join('');
+  const m = $('edmsg');
+  if (V.ok) { const nl = Math.max(...draft.map(b => b.l)) + 1; m.className = 'ok'; m.textContent = `Estructura válida: ${draft.length} piezas en ${nl} nivel${nl > 1 ? 'es' : ''}. El robot llega a todas y la pinza no choca.`; }
+  else { m.className = 'bad'; m.textContent = V.G.length ? V.G.join(' ') : `Hay ${V.E.filter(e => e.length).length} pieza(s) con problemas (en rojo). Corrige la posición o el orden.`; }
+  $('edok').disabled = !V.ok;
+  $('edcode').textContent = draft.length ? figRapid(draft.map(b => [b.c, b.f, b.l])) : '—';
+  showGhost(draft);
+}
+function svgPt(e) { const p = SV.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(SV.getScreenCTM().inverse()); }
+SV.addEventListener('mousemove', e => { hoverPt = svgPt(e); drawEd(); });
+SV.addEventListener('mouseleave', () => { hoverPt = null; drawEd(); });
+SV.addEventListener('click', e => {
+  const p = svgPt(e);
+  const hit = draft.findIndex(b => b.l === dLevel && Math.abs(p.x - b.c) < 1 && Math.abs(p.y - b.f) < 1);
+  if (hit >= 0) draft.splice(hit, 1);
+  else {
+    const b = { c: Math.round(p.x), f: Math.round(p.y), l: dLevel, k: dColor };
+    if (Math.abs(b.c - 1) > 5 || Math.abs(b.f) > 5) return;
+    draft.push(b); dColor = (dColor + 1) % 4;
+  }
+  $('edp').value = '-1'; dName = 'Personalizada'; drawEd();
+});
+$('edlv').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { dLevel = +b.dataset.l; drawEd(); } });
+$('edcol').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { dColor = +b.dataset.k; drawEd(); } });
+$('edlist').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
+  if (b.dataset.a === 'rm') draft.splice(i, 1);
+  if (b.dataset.a === 'up' && i > 0) [draft[i - 1], draft[i]] = [draft[i], draft[i - 1]];
+  if (b.dataset.a === 'dn' && i < draft.length - 1) [draft[i + 1], draft[i]] = [draft[i], draft[i + 1]];
+  $('edp').value = '-1'; dName = 'Personalizada'; drawEd();
+});
+$('edsort').addEventListener('click', () => { draft = draft.map((b, i) => [b, i]).sort((a, b) => a[0].l - b[0].l || a[1] - b[1]).map(x => x[0]); drawEd(); });
+$('edp').addEventListener('change', e => { const i = +e.target.value; if (i < 0) return; draft = mkFig(PRESETS[i].f); dName = PRESETS[i].n; dLevel = 0; drawEd(); });
+$('edcopy').addEventListener('click', () => {
+  const txt = $('edcode').textContent;
+  const sel = () => { const r = document.createRange(); r.selectNodeContents($('edcode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+  try { navigator.clipboard.writeText(txt).then(() => { $('edcopy').textContent = 'Copiado'; setTimeout(() => $('edcopy').textContent = 'Copiar', 1500); }, sel); } catch (e) { sel(); }
+});
+function edOffset() {   // centra la escena en la parte visible a la izquierda del panel
+  const w = view.clientWidth, h = view.clientHeight, vr = view.getBoundingClientRect(), sb = document.querySelector('.edbox').getBoundingClientRect();
+  const vis = Math.min(w, sb.left - vr.left);
+  if (vis > 320 && vis < w) camera.setViewOffset(w, h, (w - vis) / 2, 0, w, h); else camera.clearViewOffset();
+}
+function openEd() {
+  lastFocus = document.activeElement; draft = figData.map(b => ({ ...b })); dName = figName; dLevel = 0; dColor = draft.length % 4;
+  const pi = PRESETS.findIndex(p => p.n === figName); $('edp').value = String(pi);
+  $('ed').hidden = false; edOffset(); goCam('ed'); drawEd(); $('edx').focus();
+}
+function closeEd() { $('ed').hidden = true; camera.clearViewOffset(); showGhost(null); if (lastFocus) lastFocus.focus(); }
+$('figbtn').addEventListener('click', openEd);
+$('edx').addEventListener('click', closeEd); $('edcancel').addEventListener('click', closeEd);
+$('ed').addEventListener('click', e => { if (e.target === $('ed')) closeEd(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ed').hidden) closeEd(); });
+$('edok').addEventListener('click', () => {
+  if (!validar(draft).ok) return;
+  figData = draft.map(b => ({ ...b })); figName = dName || 'Personalizada';
+  try { localStorage.setItem('pgm60_fig', JSON.stringify({ n: figName, d: figData })); } catch (e) { }
+  closeEd(); setFigLabel(); hardReset(); log(`Estructura: ${figName} (${figData.length} piezas)`);
+});
+function setFigLabel() { $('figname').textContent = `${figName} · ${figData.length} piezas`; }
+setFigLabel();
+
+async function main() {
+  await X('main', 'Inicializar;', Inicializar);
+  for (; ;) {
+    await X('main', 'EsperarPale;', EsperarPale, 0);
+    await X('main', 'ClkReset reloj;', () => { clk0 = simT; }, 0);
+    await X('main', 'Montar;', Montar);
+    await X('main', 'ClkStop reloj;', () => { clkStop = simT - clk0; }, 0);
+    await X('main', 'TPWrite "Montaje', () => log('Montaje (s): ' + clkStop.toFixed(2)));
+    await X('main', 'LiberarPale;', LiberarPale, 0);
+    await X('main', 'EsperarPale;', EsperarPale, 1);
+    await X('main', 'ClkReset reloj;', () => { clk0 = simT; }, 1);
+    await X('main', 'Desmontar;', Desmontar);
+    await X('main', 'ClkStop reloj;', () => { clkStop = simT - clk0; }, 1);
+    await X('main', 'TPWrite "Desmontaje', () => log('Desmontaje (s): ' + clkStop.toFixed(2)));
+    await X('main', 'LiberarPale;', LiberarPale, 1);
+  }
+}
+async function Montar() {
+  for (let i = 0; i < FIG.length; i++) {
+    await X('Montar', 'CogerSurtidor;', CogerSurtidor);
+    await X('Montar', 'DejarPale PosPale(i)', () => DejarPale(PosPale(i), zApriete));
+  }
+}
+async function Desmontar() {
+  for (let i = FIG.length - 1; i >= 0; i--) {
+    await X('Desmontar', 'CogerPaleGirando', () => CogerPaleGirando(PosPale(i)));
+    await X('Desmontar', 'DejarSurtidor;', DejarSurtidor);
+  }
+}
+async function CogerSurtidor() {
+  const p = 'CogerSurtidor';
+  await X(p, 'MoveJ Encima', () => MoveJ(Encima(psurtidor, zAproxSurt), 5000, tPinza60));
+  await X(p, 'MoveL psurtidor', () => MoveL(psurtidor, 50, tPinza60));
+  await X(p, 'CerrarPinza;', CerrarPinza);
+  await X(p, 'MoveL RelTool(psurtidor, 0, 0, -zSurt)', () => MoveL(RelTool(psurtidor, 0, 0, -zSurt), 50, tPinza60));
+  await X(p, 'MoveL RelTool(psurtidor, -xSurt', () => MoveL(RelTool(psurtidor, -xSurt, ySurt, -zSurt), 50, tPinza60));
+}
+async function DejarSurtidor() {
+  const p = 'DejarSurtidor';
+  await X(p, 'MoveJ RelTool', () => MoveJ(RelTool(psurtidor, -xSurt, ySurt, -zSurt), 5000, tPinza60));
+  await X(p, 'MoveL RelTool(psurtidor, 0, 0, -zSurt)', () => MoveL(RelTool(psurtidor, 0, 0, -zSurt), 50, tPinza60));
+  await X(p, 'MoveL RelTool(psurtidor, 1, 0, 0)', () => MoveL(RelTool(psurtidor, 1, 0, 0), 50, tPinza60));
+  await X(p, 'AbrirPinza;', AbrirPinza);
+  await X(p, 'MoveL Encima', () => MoveL(Encima(psurtidor, zAproxSurt), 200, tPinza60));
+}
+async function DejarPale(pt, apriete) {
+  const p = 'DejarPale';
+  await X(p, 'MoveJ Encima', () => MoveJ(Encima(pt, zArriba), 5000, tPinza60));
+  await X(p, 'MoveL Encima(p, -apriete)', () => MoveL(Encima(pt, -apriete), 50, tPinza60));
+  await X(p, 'AbrirPinza;', AbrirPinza);
+  await X(p, 'MoveL Encima(p, zArriba)', () => MoveL(Encima(pt, zArriba), 100, tPinza60));
+}
+async function CogerPaleGirando(pt) {
+  const p = 'CogerPaleGirando'; let pArista, pGiro;
+  await X(p, 'MoveJ Encima', () => MoveJ(Encima(pt, zArriba), 5000, tPinza60));
+  await X(p, 'MoveL Encima(p, zOffsetCoger)', () => MoveL(Encima(pt, zOffsetCoger), 50, tPinza60));
+  await X(p, 'CerrarPinza;', CerrarPinza);
+  await X(p, 'pArista := CRobT', () => { pArista = CRobT(tPivote); });
+  await X(p, 'pGiro := RelTool', () => { pGiro = RelTool(pArista, 0, 0, 0, rAngGiro); });
+  await X(p, 'MoveL pGiro', () => MoveL(pGiro, 20, tPivote));
+  await X(p, 'MoveL Offs(pGiro', () => MoveL(Offs(pGiro, 0, 0, sZ * zArriba), 200, tPivote));
+}
+async function Inicializar() {
+  const p = 'Inicializar';
+  await X(p, 'tPivote := tPinza60;', () => { tPivote = { ...tPinza60 }; });
+  await X(p, 'tPivote.tframe.trans', () => { tPivote = { q: tPinza60.q, p: PoseVect(tPinza60, [0, rAristaY, rLargoPinza + hPieza]) }; });
+  await X(p, 'BajarLOC;', BajarLOC);
+  await X(p, 'CerrarPSTOP;', CerrarPSTOP);
+  await X(p, 'AbrirSTOP;', AbrirSTOP);
+  await X(p, 'AbrirPinza;', AbrirPinza);
+  await X(p, 'MoveJ Encima', () => MoveJ(Encima(psurtidor, zArriba), 5000, tPinza60));
+}
+async function EsperarPale() {
+  const p = 'EsperarPale';
+  await X(p, 'WaitDI I_S2_PSTOP', () => WaitDI('I_S2_PSTOP', 1));
+  await X(p, 'CerrarSTOP;', CerrarSTOP);
+  await X(p, 'AbrirPSTOP;', AbrirPSTOP);
+  await X(p, 'WaitTime 1;', () => waitT(1), 0);
+  await X(p, 'CerrarPSTOP;', CerrarPSTOP);
+  await X(p, 'WaitDI I_S2_STOP', () => WaitDI('I_S2_STOP', 1));
+  await X(p, 'WaitTime 1;', () => waitT(1), 1);
+  await X(p, 'SubirLOC;', SubirLOC);
+  await X(p, 'WaitTime 1;', () => waitT(1), 2);
+}
+async function LiberarPale() {
+  const p = 'LiberarPale';
+  await X(p, 'BajarLOC;', BajarLOC); await X(p, 'WaitTime 1;', () => waitT(1));
+  await X(p, 'AbrirSTOP;', AbrirSTOP); await X(p, 'WaitTime 2;', () => waitT(2));
+}
+const pair = (proc, r, s) => async () => { await X(proc, 'Reset ' + r, () => Reset(r)); await X(proc, 'Set ' + s, () => Set(s)); };
+async function AbrirPinza() { await X('AbrirPinza', 'WaitTime tPinza;', () => waitT(tPinza), 0); await X('AbrirPinza', 'Reset O_ROBOT2_P2', () => Reset('O_ROBOT2_P2')); await X('AbrirPinza', 'Set O_ROBOT2_P1', () => Set('O_ROBOT2_P1')); await X('AbrirPinza', 'WaitTime tPinza;', () => waitT(tPinza), 1); }
+async function CerrarPinza() { await X('CerrarPinza', 'WaitTime tPinza;', () => waitT(tPinza), 0); await X('CerrarPinza', 'Reset O_ROBOT2_P1', () => Reset('O_ROBOT2_P1')); await X('CerrarPinza', 'Set O_ROBOT2_P2', () => Set('O_ROBOT2_P2')); await X('CerrarPinza', 'WaitTime tPinza;', () => waitT(tPinza), 1); }
+const CerrarPSTOP = pair('CerrarPSTOP', 'O_S2_PSTOP_OFF', 'O_S2_PSTOP_ON'), AbrirPSTOP = pair('AbrirPSTOP', 'O_S2_PSTOP_ON', 'O_S2_PSTOP_OFF');
+const CerrarSTOP = pair('CerrarSTOP', 'O_S2_STOP_OFF', 'O_S2_STOP_ON'), AbrirSTOP = pair('AbrirSTOP', 'O_S2_STOP_ON', 'O_S2_STOP_OFF');
+const SubirLOC = pair('SubirLOC', 'O_S2_LOC_DOWN', 'O_S2_LOC_UP'), BajarLOC = pair('BajarLOC', 'O_S2_LOC_UP', 'O_S2_LOC_DOWN');
+
+function start() { main().catch(e => { if (!(e instanceof Abort)) { log('Error: ' + e.message, true); console.error(e); } }); }
+function hardReset() {
+  gen++; motion = null; const w = waiters; waiters = []; w.forEach(x => x.j(new Abort())); if (stepWait) { const s = stepWait; stepWait = null; s(); }
+  running = false; stepReq = false; $('run').textContent = 'Iniciar'; phase = 'Listo'; $('phase').textContent = 'Listo';
+  FIG = figData.map(b => [b.c, b.f, b.l]); renderCode(); resetPlant(); applyJ(); start();
+}
+
+// ---------------------------------------------------------------- paneles
+$('io').innerHTML = SIGS.map(s => `<div id="io_${s}" title="${s}"><s></s>${s}</div>`).join('');
+$('jt').innerHTML = [1, 2, 3, 4, 5, 6].map(i => `<div><small>Eje ${i}</small><span id="j${i}">0</span></div>`).join('');
+function applyJ() { J[0].rotation.z = q[0]; J[1].rotation.y = q[1]; J[2].rotation.y = q[2]; J[3].rotation.x = q[3]; J[4].rotation.y = q[4]; J[5].rotation.x = q[5]; }
+function panels() {
+  for (const s of SIGS) $('io_' + s).classList.toggle('on', !!sig[s]);
+  q.forEach((v, i) => $('j' + (i + 1)).textContent = (v / DEG).toFixed(1));
+  $('simt').textContent = simT.toFixed(1) + ' s';
+}
+
+// ---------------------------------------------------------------- cámaras
+const CAMS = { iso: [[2300, -2400, 2100], [80, -200, 950]], pale: [[620, 150, 1330], [127, -334, 990]], surt: [[180, 760, 1420], [470, 245, 1130]], front: [[150, -3000, 1250], [80, -250, 950]], top: [[60, -260, 4300], [60, -200, 900]], ed: [[-380, -1300, 1560], [127, -334, 1000]] };
+let camAnim = null;
+function goCam(k, inst) { const [p, t] = CAMS[k]; if (inst) { camera.position.set(...p); controls.target.set(...t); return; } camAnim = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), p1: new V3(...p), t1: new V3(...t) }; }
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => goCam(b.dataset.cam)));
+goCam('iso', true);
+
+$('run').addEventListener('click', () => { stepReq = false; running = !running; $('run').textContent = running ? 'Pausa' : 'Continuar'; if (stepWait) { const s = stepWait; stepWait = null; running = true; $('run').textContent = 'Pausa'; s(); } });
+$('step').addEventListener('click', () => { stepReq = true; running = true; $('run').textContent = 'Continuar'; if (stepWait) { const s = stepWait; stepWait = null; s(); } });
+$('reset').addEventListener('click', hardReset);
+$('spd').addEventListener('change', e => speed = +e.target.value);
+$('trace').addEventListener('change', e => trace.visible = e.target.checked);
+$('lbl').addEventListener('change', e => labels.forEach(l => l.visible = e.target.checked));
+
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!$('ed').hidden) edOffset(); }
+new ResizeObserver(resize).observe(view);
+
+// ---------------------------------------------------------------- bucle
+let last = performance.now(), lastTr = new V3(1e9, 0, 0);
+function simAdvance(sub, dt) {
+  for (let k = 0; k < sub; k++) {
+    simT += dt;
+    if (motion && motion.g === gen) {
+      const u = Math.min(1, (simT - motion.t0) / motion.dur); q = motion.f(u);
+      if (u >= 1) { const m = motion; motion = null; m.r(); }
+    }
+    applyJ(); scene.updateMatrixWorld();
+    updPlant(dt); updMag(dt);
+    for (const w of waiters.slice()) if (w.c()) { waiters.splice(waiters.indexOf(w), 1); w.r(); }
+    const tp = tcp.localToWorld(new V3(0, 0, held ? P.LP : 70));
+    if (tp.distanceTo(lastTr) > 3 && trN < TRN) { trBuf.set([tp.x, tp.y, tp.z], trN * 3); trN++; trG.setDrawRange(0, trN); trG.attributes.position.needsUpdate = true; lastTr = tp; }
+  }
+}
+function frame(now) {
+  if (window.__noRAF) { last = now; requestAnimationFrame(frame); return; }
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  const sub = running ? Math.max(1, Math.ceil(speed)) : 0, dt = running ? rdt * speed / sub : 0;
+  simAdvance(sub, dt);
+  if (!running) { applyJ(); scene.updateMatrixWorld(); updPlant(0); updMag(0); }
+  if (camAnim) { camAnim.t = Math.min(1, camAnim.t + rdt / 0.9); const e = ease(camAnim.t); camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e); if (camAnim.t >= 1) camAnim = null; }
+  controls.update(); panels(); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+resetPlant(); applyJ(); start(); resize(); requestAnimationFrame(frame);
+window.__twin = { get q() { return q; }, get simT() { return simT; }, get mag() { return mag; }, get pal() { return palBricks.length; }, get phase() { return phase; }, setRun(v) { running = v; }, setSpeed(v) { speed = v; }, async tick(simDt, steps) { steps = steps || Math.max(1, Math.ceil(simDt / 0.02)); simAdvance(steps, simDt / steps); await Promise.resolve(); await new Promise(r => setTimeout(r, 0)); },
+  render() { applyJ(); scene.updateMatrixWorld(); updMag(0); controls.update(); renderer.render(scene, camera); },
+  setCam(p, tg) { camAnim = null; camera.position.set(...p); controls.target.set(...tg); controls.update(); },
+  get pc() { return $('pcinfo').textContent; }, get trace() { return trace; }, get labels() { return labels; },
+  setFig(f) { figData = mkFig(f); figName = 'test'; setFigLabel(); hardReset(); }, validar(f) { return validar(mkFig(f)); },
+  get dbg() { return { THREE, fingers, chute, palBricks, slotMesh, held, tcp, mag, magBase, pallet }; } };
+}
+</script>
+</body>
+</html>
